@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6d72f6" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Clima Gi" />
+  <title>Clima Gi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ff9a9e'/%3E%3Cstop offset='50%25' stop-color='%23a18cd1'/%3E%3Cstop offset='100%25' stop-color='%238fd3f4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='115' fill='url(%23bg)'/%3E%3Ccircle cx='330' cy='180' r='72' fill='%23ffd54f'/%3E%3Cpath d='M155 340h190c42 0 75-32 75-72 0-37-28-67-64-71-12-49-56-85-109-85-53 0-97 36-109 85-35 4-63 34-63 71 0 40 34 72 80 72z' fill='%2316132b'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --ink: #141124;
+      --ink-soft: rgba(20, 17, 36, 0.72);
+      --glass: rgba(255, 255, 255, 0.44);
+      --glass-strong: rgba(255, 255, 255, 0.68);
+      --bg-grad: linear-gradient(180deg, #ff9ec7 0%, #c89df8 48%, #a6d8ff 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0f0e17;
+      color: var(--ink);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .phone-shell {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 920px;
+      overflow: hidden;
+      background: var(--bg-grad);
+      transition: background 0.8s ease;
+      box-shadow: 0 25px 70px rgba(0,0,0,0.65);
+    }
+
+    @media (min-width: 500px) {
+      .phone-shell {
+        height: 94dvh;
+        border-radius: 42px;
+        border: 6px solid #222030;
+      }
+    }
+
+    /* ================= VIEW SWITCHING ================= */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+
+    .screen.hidden-left {
+      transform: scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .screen.hidden-zoom {
+      transform: scale(1.08);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ================= LAUNCHER / WIDGETS GALLERY ================= */
+    #launcherScreen {
+      background: radial-gradient(circle at 20% 15%, #3b336b 0%, #1d1a36 45%, #110f21 100%);
+      color: #fff;
+      padding: 18px 18px 24px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 2px 6px 12px;
+      opacity: 0.92;
+    }
+
+    .launcher-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .app-logo-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #ff9a9e, #a18cd1, #8fd3f4);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(161, 140, 209, 0.45);
+    }
+
+    .app-brand h1 {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .app-brand span {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.68);
+    }
+
+    .open-app-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+
+    /* Weather mode switcher bar */
+    .mode-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .mode-strip::-webkit-scrollbar { display: none; }
+
+    .mode-chip {
+      flex: 0 0 auto;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-chip.active {
+      background: #ffffff;
+      color: #141124;
+      border-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(255,255,255,0.25);
+    }
+
+    .hint-banner {
+      font-size: 12px;
+      color: rgba(255,255,255,0.78);
+      text-align: center;
+      margin-bottom: 14px;
+      background: rgba(255,255,255,0.08);
+      padding: 7px 12px;
+      border-radius: 12px;
+    }
+
+    /* ================= WIDGET CARDS ================= */
+    .widgets-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .widget-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .widget-wrap.span-2 {
+      grid-column: span 2;
+    }
+
+    .widget-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.72);
+      letter-spacing: 0.02em;
+    }
+
+    .widget-card {
+      width: 100%;
+      background: linear-gradient(155deg, rgba(240, 234, 255, 0.92), rgba(214, 232, 255, 0.88));
+      color: var(--ink);
+      border-radius: 26px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.8);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s;
+    }
+
+    .widget-card:active {
+      transform: scale(0.95);
+    }
+
+    .widget-card.tapped {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 4px rgba(255,255,255,0.6), 0 20px 45px rgba(0,0,0,0.45);
+    }
+
+    .widget-city {
+      font-family: 'Oswald', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.65;
+    }
+
+    .widget-big-temp {
+      font-family: 'Anton', sans-serif;
+      line-height: 0.92;
+      color: var(--ink);
+    }
+
+    /* Widget 1: Compact 2x2 */
+    .w-compact {
+      height: 162px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .w-compact .widget-big-temp {
+      font-size: 42px;
+      margin-top: 2px;
+    }
+    .w-compact .anim-box {
+      width: 100%;
+      height: 82px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Widget 2: 2x2 Square Alt (Pure Visual + Badge) */
+    .w-visual {
+      height: 162px;
+      background: linear-gradient(155deg, #ffd1e8 0%, #d4c4ff 55%, #b5e3ff 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .w-visual .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .w-visual .widget-big-temp {
+      font-size: 44px;
+    }
+    .w-visual .cond-pill {
+      font-family: 'Oswald', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: rgba(20, 17, 36, 0.1);
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+
+    /* Widget 3: Panoramic 4x2 */
+    .w-pano {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .w-pano-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .w-pano-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .w-pano-left .widget-big-temp {
+      font-size: 66px;
+    }
+    .w-pano-meta .cond {
+      font-family: 'Oswald', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.05;
+      margin-top: 3px;
+    }
+    .w-timeline-bar {
+      background: rgba(20, 17, 36, 0.14);
+      border-radius: 999px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      font-family: 'Oswald', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .w-timeline-fill {
+      background: #22d3ee;
+      height: 100%;
+      width: 58%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+      border-radius: 999px;
+    }
+    .w-timeline-rest {
+      padding-left: 12px;
+      opacity: 0.85;
+    }
+    .w-hours-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.55;
+      padding: 0 4px;
+    }
+
+    /* Widget 4: Weekly 4x3 */
+    .w-weekly-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+      padding-top: 4px;
+    }
+    .w-day-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .w-day-name {
+      font-family: 'Oswald', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.65;
+    }
+    .w-day-temp {
+      font-family: 'Anton', sans-serif;
+      font-size: 19px;
+    }
+
+    /* ================= SVG ANIMATIONS INSIDE WIDGETS ================= */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+    @keyframes cloudFloat {
+      0%, 100% { transform: translateX(-4px) translateY(0px); }
+      50% { transform: translateX(5px) translateY(-3px); }
+    }
+    @keyframes rainDrop {
+      0% { transform: translateY(-3px); opacity: 0; }
+      30% { opacity: 1; }
+      100% { transform: translateY(11px); opacity: 0; }
+    }
+    @keyframes boltFlash {
+      0%, 72%, 100% { opacity: 0; transform: scale(0.9); }
+      75%, 82% { opacity: 1; transform: scale(1.05); }
+      78% { opacity: 0.2; }
+    }
+
+    .anim-sun-rays { transform-origin: center; animation: spinSlow 14s linear infinite; }
+    .anim-sun-core { transform-origin: center; animation: sunPulse 3s ease-in-out infinite; }
+    .anim-cloud { animation: cloudFloat 3.6s ease-in-out infinite; }
+    .anim-drop-1 { animation: rainDrop 0.95s linear infinite; }
+    .anim-drop-2 { animation: rainDrop 0.95s linear 0.3s infinite; }
+    .anim-drop-3 { animation: rainDrop 0.95s linear 0.6s infinite; }
+    .anim-bolt { transform-origin: center; animation: boltFlash 2.4s infinite; }
+
+    /* ================= MAIN 3D APP SCREEN ================= */
+    #appScreen {
+      z-index: 10;
+    }
+
+    #threeCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 54%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .lightning-flash {
+      position: absolute;
+      inset: 0;
+      background: rgba(235, 245, 255, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      transition: opacity 0.08s ease-out;
+    }
+
+    .app-topbar {
+      position: relative;
+      z-index: 15;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 18px 6px;
+    }
+
+    .top-btn {
+      background: rgba(255,255,255,0.34);
+      border: 1px solid rgba(255,255,255,0.45);
+      backdrop-filter: blur(12px);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+
+    .city-title-pill {
+      text-align: center;
+    }
+    .city-title-pill .app-name-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      opacity: 0.55;
+    }
+    .city-title-pill .city-name {
+      font-family: 'Oswald', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .hero-center {
+      position: relative;
+      z-index: 10;
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 18px;
+    }
+
+    .giant-temp {
+      font-family: 'Anton', sans-serif;
+      font-size: clamp(138px, 34vw, 178px);
+      line-height: 0.86;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      text-shadow: -3px 0 0 rgba(255, 65, 108, 0.35), 3px 0 0 rgba(0, 210, 255, 0.38);
+      transition: transform 0.25s ease, color 0.5s ease;
+    }
+
+    .condition-label {
+      font-family: 'Oswald', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+
+    .time-badge {
+      margin-top: 12px;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.42);
+      border: 1px solid rgba(255,255,255,0.55);
+      backdrop-filter: blur(10px);
+      display: grid;
+      place-items: center;
+      font-family: 'Oswald', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Interactive Bottom Scrubber */
+    .bottom-dock {
+      position: relative;
+      z-index: 15;
+      padding: 0 20px 22px;
+    }
+
+    .scrubber-card {
+      background: rgba(255,255,255,0.45);
+      border: 1px solid rgba(255,255,255,0.6);
+      backdrop-filter: blur(16px);
+      border-radius: 24px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(20, 17, 36, 0.12);
+    }
+
+    .scrubber-pill {
+      position: relative;
+      height: 28px;
+      background: rgba(20, 17, 36, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-family: 'Oswald', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .scrubber-progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 35%;
+      background: #22d3ee;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+      z-index: 1;
+    }
+
+    .scrubber-pill span {
+      position: relative;
+      z-index: 2;
+    }
+
+    .scrubber-hours {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding: 0 4px;
+    }
+
+    .hour-tick {
+      font-family: 'Oswald', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0.55;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .hour-tick.active {
+      opacity: 1;
+      background: var(--ink);
+      color: #fff;
+    }
+
+    /* Quick Sim Drawer & Search Modal */
+    .overlay-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 14, 26, 0.65);
+      backdrop-filter: blur(12px);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .overlay-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sheet {
+      background: #1c1933;
+      color: #fff;
+      border-radius: 30px 30px 0 0;
+      padding: 22px 20px 30px;
+      transform: translateY(30px);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .overlay-modal.open .sheet {
+      transform: translateY(0);
+    }
+    .sheet h3 {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .close-x {
+      background: rgba(255,255,255,0.14);
+      border: none;
+      color: #fff;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .sim-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #fff;
+      padding: 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .sim-btn.active {
+      background: #22d3ee;
+      color: #141124;
+      border-color: #22d3ee;
+    }
+    .search-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .city-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .city-item {
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-shell" id="phoneShell">
+
+    <!-- ================= SCREEN 1: ANDROID WIDGETS GALLERY ================= -->
+    <div class="screen" id="launcherScreen">
+      <div class="status-bar">
+        <span id="clockText">18:05</span>
+        <span>Clima Gi • Android</span>
+        <span>5G 94%</span>
+      </div>
+
+      <div class="launcher-header">
+        <div class="app-brand">
+          <div class="app-logo-badge">
+            <svg width="22" height="22" viewBox="0 0 32 32">
+              <circle cx="21" cy="11" r="5" fill="#ffd54f"/>
+              <path d="M9 23h13c2.8 0 5-2.1 5-4.8 0-2.5-1.9-4.5-4.3-4.8-.8-3.3-3.7-5.7-7.3-5.7-3.5 0-6.5 2.4-7.3 5.7-2.4.3-4.2 2.3-4.2 4.8C3.9 20.9 6.2 23 9 23z" fill="#141124"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Clima Gi</h1>
+            <span>Elige y toca un widget animado</span>
+          </div>
+        </div>
+        <button class="open-app-pill" onclick="openMainApp()">Abrir App →</button>
+      </div>
+
+      <!-- Live climate preview strip -->
+      <div class="mode-strip" id="launcherModeStrip">
+        <button class="mode-chip active" data-mode="real" onclick="setWeatherMode('real')">📍 Real</button>
+        <button class="mode-chip" data-mode="sunny" onclick="setWeatherMode('sunny')">☀️ Soleado</button>
+        <button class="mode-chip" data-mode="partly" onclick="setWeatherMode('partly')">⛅ Nublado</button>
+        <button class="mode-chip" data-mode="rain" onclick="setWeatherMode('rain')">🌧️ Lluvia</button>
+        <button class="mode-chip" data-mode="thunder" onclick="setWeatherMode('thunder')">⛈️ Truenos</button>
+        <button class="mode-chip" data-mode="night" onclick="setWeatherMode('night')">🌙 Noche</button>
+      </div>
+
+      <div class="hint-banner">
+        👆 Toca cualquier widget para ver su animación y abrir <b>Clima Gi</b>
+      </div>
+
+      <div class="widgets-grid">
+        <!-- WIDGET 1: Compact 2x2 -->
+        <div class="widget-wrap">
+          <div class="widget-card w-compact" onclick="launchFromWidget(this)">
+            <div>
+              <div class="widget-city" data-bind-city>CÚCUTA</div>
+              <div class="widget-big-temp" data-bind-temp>28°</div>
+            </div>
+            <div class="anim-box" data-widget-svg="large"></div>
+          </div>
+          <span class="widget-label">Clima Gi • Compacto 2×2</span>
+        </div>
+
+        <!-- WIDGET 2: Pastel 2x2 -->
+        <div class="widget-wrap">
+          <div class="widget-card w-visual" onclick="launchFromWidget(this)">
+            <div class="top-row">
+              <div class="widget-big-temp" data-bind-temp>28°</div>
+              <span class="cond-pill" data-bind-short>SOLEADO</span>
+            </div>
+            <div class="anim-box" style="height:82px;display:grid;place-items:center;" data-widget-svg="large"></div>
+          </div>
+          <span class="widget-label">Clima Gi • Pastel 2×2</span>
+        </div>
+
+        <!-- WIDGET 3: Panoramic 4x2 -->
+        <div class="widget-wrap span-2">
+          <div class="widget-card w-pano" onclick="launchFromWidget(this)">
+            <div class="w-pano-top">
+              <div class="w-pano-left">
+                <div class="widget-big-temp" data-bind-temp>28°</div>
+                <div class="w-pano-meta">
+                  <div class="widget-city" data-bind-city>CÚCUTA</div>
+                  <div class="cond" data-bind-cond>SOLEADO</div>
+                </div>
+              </div>
+              <div style="width:94px;height:68px;display:grid;place-items:center;" data-widget-svg="large"></div>
+            </div>
+            <div>
+              <div class="w-timeline-bar">
+                <div class="w-timeline-fill"><span data-bind-max>31°</span></div>
+                <div class="w-timeline-rest"><span data-bind-min>21°</span></div>
+              </div>
+              <div class="w-hours-row">
+                <span>AHORA</span><span>21</span><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span>
+              </div>
+            </div>
+          </div>
+          <span class="widget-label">Clima Gi • Panorámico 4×2</span>
+        </div>
+
+        <!-- WIDGET 4: Weekly 4x3 -->
+        <div class="widget-wrap span-2">
+          <div class="widget-card" onclick="launchFromWidget(this)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div>
+                <div class="widget-city" data-bind-city>CÚCUTA • PRONÓSTICO 7 DÍAS</div>
+              </div>
+              <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:12px;" data-bind-cond>SOLEADO</div>
+            </div>
+            <div class="w-weekly-grid" id="weeklyWidgetGrid"></div>
+          </div>
+          <span class="widget-label">Clima Gi • Semanal 4×3</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 2: MAIN 3D APP ================= -->
+    <div class="screen hidden-zoom" id="appScreen">
+      <canvas id="threeCanvas"></canvas>
+      <canvas id="fxCanvas"></canvas>
+      <div class="lightning-flash" id="lightningFlash"></div>
+
+      <div class="app-topbar">
+        <button class="top-btn" onclick="backToWidgets()">⊞ Widgets</button>
+        <div class="city-title-pill" onclick="openModal('searchModal')">
+          <div class="app-name-tag">CLIMA GI</div>
+          <div class="city-name" id="mainCityLabel">CÚCUTA ▾</div>
+        </div>
+        <button class="top-btn" onclick="openModal('simModal')">✦ Clima</button>
+      </div>
+
+      <div class="hero-center">
+        <div class="giant-temp" id="mainTemp">28</div>
+        <div class="condition-label" id="mainCond">SOLEADO</div>
+        <div class="time-badge" id="mainHourBadge">AHORA</div>
+      </div>
+
+      <div class="bottom-dock">
+        <div class="scrubber-card">
+          <div class="scrubber-pill" id="scrubberBar" onclick="cycleHourStep()">
+            <div class="scrubber-progress" id="scrubberFill"></div>
+            <span id="scrubMax">MÁX 31°</span>
+            <span id="scrubMin">MÍN 21°</span>
+          </div>
+          <div class="scrubber-hours" id="scrubberHours"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SIMULATOR MODAL ================= -->
+    <div class="overlay-modal" id="simModal" onclick="closeModalOnBg(event, 'simModal')">
+      <div class="sheet">
+        <h3>
+          <span>Escena 3D en tiempo real</span>
+          <button class="close-x" onclick="closeModal('simModal')">✕</button>
+        </h3>
+        <div class="sim-grid" id="modalSimGrid">
+          <button class="sim-btn active" data-mode="real" onclick="setWeatherMode('real');closeModal('simModal')">📍 Clima Real (API)</button>
+          <button class="sim-btn" data-mode="sunny" onclick="setWeatherMode('sunny');closeModal('simModal')">☀️ Soleado 3D</button>
+          <button class="sim-btn" data-mode="partly" onclick="setWeatherMode('partly');closeModal('simModal')">⛅ Nublado 3D</button>
+          <button class="sim-btn" data-mode="rain" onclick="setWeatherMode('rain');closeModal('simModal')">🌧️ Lluvia en vivo</button>
+          <button class="sim-btn" data-mode="thunder" onclick="setWeatherMode('thunder');closeModal('simModal')">⛈️ Tormenta + Truenos</button>
+          <button class="sim-btn" data-mode="night" onclick="setWeatherMode('night');closeModal('simModal')">🌙 Noche Despejada</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= CITY SEARCH MODAL ================= -->
+    <div class="overlay-modal" id="searchModal" onclick="closeModalOnBg(event, 'searchModal')">
+      <div class="sheet">
+        <h3>
+          <span>Seleccionar Ciudad</span>
+          <button class="close-x" onclick="closeModal('searchModal')">✕</button>
+        </h3>
+        <input type="text" class="search-input" id="citySearchInput" placeholder="Buscar ciudad (ej. Bogotá, Madrid, Medellín)..." oninput="searchCities(this.value)" />
+        <div class="city-list" id="cityResultsList"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ================= STATE =================
+    const state = {
+      city: 'Cúcuta',
+      lat: 7.8939,
+      lon: -72.5078,
+      mode: 'real',
+      realCondition: 'sunny',
+      currentTemp: 28,
+      maxTemp: 31,
+      minTemp: 21,
+      selectedHourIdx: 0,
+      hourly: [
+        { label: 'AHORA', temp: 28, cond: 'sunny' },
+        { label: '21', temp: 25, cond: 'night' },
+        { label: '0', temp: 23, cond: 'night' },
+        { label: '3', temp: 22, cond: 'partly' },
+        { label: '6', temp: 23, cond: 'partly' },
+        { label: '9', temp: 27, cond: 'sunny' },
+        { label: '12', temp: 31, cond: 'sunny' },
+        { label: '15', temp: 29, cond: 'rain' }
+      ],
+      weekly: [
+        { day: 'LUN', temp: 29, cond: 'sunny' },
+        { day: 'MAR', temp: 27, cond: 'partly' },
+        { day: 'MIÉ', temp: 24, cond: 'rain' },
+        { day: 'JUE', temp: 23, cond: 'thunder' },
+        { day: 'VIE', temp: 28, cond: 'sunny' },
+        { day: 'SÁB', temp: 30, cond: 'sunny' },
+        { day: 'DOM', temp: 26, cond: 'partly' }
+      ]
+    };
+
+    const PRESETS = {
+      sunny: {
+        name: 'SOLEADO',
+        short: 'SOL',
+        temp: 30,
+        max: 32,
+        min: 22,
+        bg: 'linear-gradient(180deg, #ffe27a 0%, #ffb26b 48%, #87cefa 100%)',
+        ink: '#141124'
+      },
+      partly: {
+        name: 'PARCIAL NUBLADO',
+        short: 'NUBLADO',
+        temp: 24,
+        max: 26,
+        min: 18,
+        bg: 'linear-gradient(180deg, #ff9ec7 0%, #c89df8 48%, #a6d8ff 100%)',
+        ink: '#141124'
+      },
+      rain: {
+        name: 'LLUVIA',
+        short: 'LLUVIA',
+        temp: 19,
+        max: 21,
+        min: 16,
+        bg: 'linear-gradient(180deg, #8fa8c8 0%, #6c85a6 52%, #9eb8d6 100%)',
+        ink: '#111022'
+      },
+      thunder: {
+        name: 'TORMENTA ELÉCTRICA',
+        short: 'TRUENOS',
+        temp: 17,
+        max: 20,
+        min: 15,
+        bg: 'linear-gradient(180deg, #4b4376 0%, #2c274d 55%, #55628a 100%)',
+        ink: '#f8fafc'
+      },
+      night: {
+        name: 'NOCHE DESPEJADA',
+        short: 'NOCHE',
+        temp: 21,
+        max: 27,
+        min: 18,
+        bg: 'linear-gradient(180deg, #1d1b42 0%, #312c69 52%, #59529c 100%)',
+        ink: '#f8fafc'
+      }
+    };
+
+    const DEFAULT_CITIES = [
+      { name: 'Cúcuta', lat: 7.8939, lon: -72.5078 },
+      { name: 'Bogotá', lat: 4.7110, lon: -74.0721 },
+      { name: 'Medellín', lat: 6.2442, lon: -75.5812 },
+      { name: 'Cartagena', lat: 10.3910, lon: -75.4794 },
+      { name: 'Madrid', lat: 40.4168, lon: -3.7038 },
+      { name: 'Ciudad de México', lat: 19.4326, lon: -99.1332 }
+    ];
+
+    // ================= ANIMATED SVG GENERATOR FOR WIDGETS =================
+    function getAnimatedSVG(cond, size = 64) {
+      if (cond === 'sunny') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+          <g class="anim-sun-rays" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round">
+            <line x1="32" y1="6" x2="32" y2="12"/><line x1="32" y1="52" x2="32" y2="58"/>
+            <line x1="6" y1="32" x2="12" y2="32"/><line x1="52" y1="32" x2="58" y2="32"/>
+            <line x1="13.6" y1="13.6" x2="17.8" y2="17.8"/><line x1="46.2" y1="46.2" x2="50.4" y2="50.4"/>
+            <line x1="50.4" y1="13.6" x2="46.2" y2="17.8"/><line x1="17.8" y1="46.2" x2="13.6" y2="50.4"/>
+          </g>
+          <circle class="anim-sun-core" cx="32" cy="32" r="14" fill="#fbbf24"/>
+        </svg>`;
+      }
+      if (cond === 'partly') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+          <circle class="anim-sun-core" cx="42" cy="22" r="11" fill="#ffffff"/>
+          <path class="anim-cloud" d="M18 46h28c6.2 0 11-4.6 11-10.4 0-5.4-4.1-9.8-9.4-10.3C45.8 18.2 39.4 13 31.7 13c-7.7 0-14.1 5.2-15.9 12.3C10.7 25.8 6.8 30.2 6.8 35.6 6.8 41.4 11.8 46 18 46z" fill="#141124"/>
+        </svg>`;
+      }
+      if (cond === 'rain') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+          <path class="anim-cloud" d="M18 39h28c6.2 0 11-4.6 11-10.4 0-5.4-4.1-9.8-9.4-10.3C45.8 11.2 39.4 6 31.7 6c-7.7 0-14.1 5.2-15.9 12.3C10.7 18.8 6.8 23.2 6.8 28.6 6.8 34.4 11.8 39 18 39z" fill="#141124"/>
+          <g stroke="#0284c7" stroke-width="3" stroke-linecap="round">
+            <line class="anim-drop-1" x1="22" y1="43" x2="19" y2="51"/>
+            <line class="anim-drop-2" x1="32" y1="43" x2="29" y2="51"/>
+            <line class="anim-drop-3" x1="42" y1="43" x2="39" y2="51"/>
+          </g>
+        </svg>`;
+      }
+      if (cond === 'thunder') {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+          <path class="anim-cloud" d="M18 38h28c6.2 0 11-4.6 11-10.4 0-5.4-4.1-9.8-9.4-10.3C45.8 10.2 39.4 5 31.7 5c-7.7 0-14.1 5.2-15.9 12.3C10.7 17.8 6.8 22.2 6.8 27.6 6.8 33.4 11.8 38 18 38z" fill="#141124"/>
+          <polygon class="anim-bolt" points="33,34 24,48 31,48 28,60 41,44 34,44" fill="#facc15"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+        <path class="anim-sun-core" d="M41 44c-9.4 0-17-7.6-17-17 0-4.9 2.1-9.3 5.4-12.4C20.5 16.2 14 23.9 14 33c0 10.5 8.5 19 19 19 7.8 0 14.5-4.7 17.4-11.4-2.8 2.1-6 3.4-9.4 3.4z" fill="#fef08a"/>
+      </svg>`;
+    }
+
+    // ================= THREE.JS 3D SCENE =================
+    let scene, camera, renderer, sunMesh, sunHalo, cloudGroup, moonMesh;
+    let active3DCond = 'sunny';
+
+    function initThree() {
+      const canvas = document.getElementById('threeCanvas');
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(42, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+      camera.position.set(0, 0.2, 6.2);
+
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+      scene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+      dirLight.position.set(4, 6, 5);
+      scene.add(dirLight);
+
+      // Sun 3D
+      const sunGeo = new THREE.SphereGeometry(1.05, 32, 32);
+      const sunMat = new THREE.MeshStandardMaterial({
+        color: 0xffd54f,
+        emissive: 0xff9800,
+        emissiveIntensity: 0.45,
+        roughness: 0.25
+      });
+      sunMesh = new THREE.Mesh(sunGeo, sunMat);
+
+      const haloGeo = new THREE.TorusGeometry(1.42, 0.045, 16, 64);
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xfff59d, transparent: true, opacity: 0.65 });
+      sunHalo = new THREE.Mesh(haloGeo, haloMat);
+      sunMesh.add(sunHalo);
+      scene.add(sunMesh);
+
+      // Moon 3D
+      const moonGeo = new THREE.SphereGeometry(0.95, 32, 32);
+      const moonMat = new THREE.MeshStandardMaterial({
+        color: 0xfef9c3,
+        emissive: 0xeab308,
+        emissiveIntensity: 0.22,
+        roughness: 0.5
+      });
+      moonMesh = new THREE.Mesh(moonGeo, moonMat);
+      scene.add(moonMesh);
+
+      // Volumetric Dark Cloud 3D
+      cloudGroup = new THREE.Group();
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0x16132b,
+        roughness: 0.82,
+        metalness: 0.08
+      });
+
+      const puffs = [
+        [0, 0.25, 0, 0.92],
+        [-0.82, 0.02, 0.12, 0.68],
+        [0.85, -0.02, 0.1, 0.66],
+        [-1.38, -0.25, -0.05, 0.48],
+        [1.38, -0.25, -0.05, 0.48],
+        [-0.38, -0.22, 0.28, 0.58],
+        [0.42, -0.22, 0.28, 0.58]
+      ];
+      puffs.forEach(([x, y, z, r]) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), cloudMat);
+        m.position.set(x, y, z);
+        cloudGroup.add(m);
+      });
+      scene.add(cloudGroup);
+
+      animate3D();
+    }
+
+    function update3DVisibility(cond) {
+      active3DCond = cond;
+      if (!sunMesh) return;
+      sunMesh.visible = (cond === 'sunny' || cond === 'partly');
+      cloudGroup.visible = (cond === 'partly' || cond === 'rain' || cond === 'thunder');
+      moonMesh.visible = (cond === 'night');
+
+      if (cond === 'sunny') {
+        sunMesh.position.set(0, 0.25, 0);
+        sunMesh.scale.set(1.12, 1.12, 1.12);
+        sunMesh.material.color.setHex(0xffd54f);
+        sunHalo.visible = true;
+      } else if (cond === 'partly') {
+        sunMesh.position.set(0.88, 0.68, -0.75);
+        sunMesh.scale.set(0.76, 0.76, 0.76);
+        sunMesh.material.color.setHex(0xffffff);
+        sunHalo.visible = false;
+        cloudGroup.position.set(-0.1, -0.05, 0.2);
+      } else {
+        cloudGroup.position.set(0, 0.1, 0.2);
+      }
+    }
+
+    let clock3D = 0;
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      clock3D += 0.02;
+
+      if (sunMesh.visible) {
+        sunMesh.rotation.y += 0.012;
+        sunHalo.rotation.z -= 0.015;
+        sunHalo.rotation.x = Math.sin(clock3D * 0.7) * 0.35;
+        if (active3DCond === 'sunny') {
+          sunMesh.position.y = 0.25 + Math.sin(clock3D) * 0.1;
+        }
+      }
+      if (moonMesh.visible) {
+        moonMesh.rotation.y += 0.008;
+        moonMesh.position.y = 0.25 + Math.sin(clock3D * 0.8) * 0.08;
+      }
+      if (cloudGroup.visible) {
+        const speed = active3DCond === 'thunder' ? 1.8 : 1.0;
+        cloudGroup.position.x = Math.sin(clock3D * 0.65 * speed) * 0.24;
+        cloudGroup.position.y = (active3DCond === 'partly' ? -0.05 : 0.1) + Math.cos(clock3D * 0.9 * speed) * 0.07;
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    // ================= 2D CANVAS FX (RAIN + LIGHTNING BOLTS) =================
+    const drops = Array.from({ length: 75 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      len: 14 + Math.random() * 16,
+      speed: 0.018 + Math.random() * 0.016
+    }));
+    let bolts = [];
+    let thunderTimer = 0;
+
+    function spawnLightning() {
+      const startX = 0.32 + Math.random() * 0.36;
+      const startY = 0.24;
+      const pts = [{ x: startX, y: startY }];
+      let cx = startX, cy = startY;
+      for (let i = 0; i < 7; i++) {
+        cx += (Math.random() - 0.5) * 0.09;
+        cy += 0.045 + Math.random() * 0.03;
+        pts.push({ x: cx, y: cy });
+      }
+      bolts.push({ pts, life: 1.0 });
+
+      const flash = document.getElementById('lightningFlash');
+      flash.style.opacity = '0.75';
+      setTimeout(() => { flash.style.opacity = '0'; }, 90);
+      setTimeout(() => {
+        flash.style.opacity = '0.45';
+        setTimeout(() => { flash.style.opacity = '0'; }, 70);
+      }, 150);
+    }
+
+    function animateFX() {
+      requestAnimationFrame(animateFX);
+      const canvas = document.getElementById('fxCanvas');
+      const ctx = canvas.getContext('2d');
+      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (active3DCond === 'rain' || active3DCond === 'thunder') {
+        ctx.strokeStyle = active3DCond === 'thunder' ? 'rgba(224, 242, 254, 0.68)' : 'rgba(20, 35, 65, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+
+        drops.forEach(d => {
+          d.y += d.speed * (active3DCond === 'thunder' ? 1.45 : 1);
+          d.x -= 0.0025;
+          if (d.y > 0.78) { d.y = 0.22; d.x = 0.2 + Math.random() * 0.6; }
+          const px = d.x * canvas.width;
+          const py = d.y * canvas.height;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - 3, py + d.len);
+          ctx.stroke();
+        });
+      }
+
+      if (active3DCond === 'thunder') {
+        thunderTimer++;
+        if (thunderTimer > 115 && Math.random() < 0.045) {
+          thunderTimer = 0;
+          spawnLightning();
+        }
+      }
+
+      bolts.forEach(b => {
+        ctx.save();
+        ctx.strokeStyle = `rgba(254, 249, 195, ${b.life})`;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        b.pts.forEach((p, idx) => {
+          const x = p.x * canvas.width;
+          const y = p.y * canvas.height;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+        b.life -= 0.065;
+      });
+      bolts = bolts.filter(b => b.life > 0);
+    }
+
+    // ================= UI SYNC & RENDERING =================
+    function getEffectiveCond() {
+      if (state.mode === 'real') {
+        return state.hourly[state.selectedHourIdx]?.cond || state.realCondition;
+      }
+      return state.mode;
+    }
+
+    function renderAll() {
+      const cond = getEffectiveCond();
+      const preset = PRESETS[cond] || PRESETS.sunny;
+      const isReal = state.mode === 'real';
+
+      const displayTemp = isReal
+        ? (state.hourly[state.selectedHourIdx]?.temp ?? state.currentTemp)
+        : (state.selectedHourIdx === 0 ? preset.temp : preset.temp + ((state.selectedHourIdx % 3) - 1) * 2);
+
+      const maxT = isReal ? state.maxTemp : preset.max;
+      const minT = isReal ? state.minTemp : preset.min;
+
+      // Update shell background & ink
+      const shell = document.getElementById('phoneShell');
+      shell.style.setProperty('--bg-grad', preset.bg);
+      shell.style.setProperty('--ink', preset.ink);
+
+      // Update Main App
+      document.getElementById('mainCityLabel').textContent = `${state.city.toUpperCase()} ▾`;
+      document.getElementById('mainTemp').textContent = Math.round(displayTemp);
+      document.getElementById('mainCond').textContent = preset.name;
+      document.getElementById('mainHourBadge').textContent = state.hourly[state.selectedHourIdx]?.label || 'AHORA';
+      document.getElementById('scrubMax').textContent = `MÁX ${Math.round(maxT)}°`;
+      document.getElementById('scrubMin').textContent = `MÍN ${Math.round(minT)}°`;
+
+      const pct = 18 + (state.selectedHourIdx / (state.hourly.length - 1)) * 82;
+      document.getElementById('scrubberFill').style.width = `${pct}%`;
+
+      // Scrubber ticks
+      const hoursContainer = document.getElementById('scrubberHours');
+      hoursContainer.innerHTML = state.hourly.map((h, i) =>
+        `<span class="hour-tick ${i === state.selectedHourIdx ? 'active' : ''}" onclick="selectHour(${i})">${h.label}</span>`
+      ).join('');
+
+      // Update Widgets
+      document.querySelectorAll('[data-bind-city]').forEach(el => {
+        el.textContent = el.textContent.includes('•') ? `${state.city.toUpperCase()} • PRONÓSTICO 7 DÍAS` : state.city.toUpperCase();
+      });
+      document.querySelectorAll('[data-bind-temp]').forEach(el => el.textContent = `${Math.round(displayTemp)}°`);
+      document.querySelectorAll('[data-bind-cond]').forEach(el => el.textContent = preset.name);
+      document.querySelectorAll('[data-bind-short]').forEach(el => el.textContent = preset.short);
+      document.querySelectorAll('[data-bind-max]').forEach(el => el.textContent = `${Math.round(maxT)}°`);
+      document.querySelectorAll('[data-bind-min]').forEach(el => el.textContent = `${Math.round(minT)}°`);
+
+      document.querySelectorAll('[data-widget-svg="large"]').forEach(el => {
+        el.innerHTML = getAnimatedSVG(cond, 66);
+      });
+
+      // Weekly widget
+      const weeklyGrid = document.getElementById('weeklyWidgetGrid');
+      weeklyGrid.innerHTML = state.weekly.map((w, idx) => {
+        const wCond = state.mode === 'real' ? w.cond : (idx === 0 ? cond : w.cond);
+        return `<div class="w-day-col">
+          <span class="w-day-name">${w.day}</span>
+          ${getAnimatedSVG(wCond, 28)}
+          <span class="w-day-temp">${Math.round(w.temp)}°</span>
+        </div>`;
+      }).join('');
+
+      // Update Mode Buttons
+      document.querySelectorAll('.mode-chip, .sim-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === state.mode);
+      });
+
+      update3DVisibility(cond);
+      if (cond === 'thunder') spawnLightning();
+    }
+
+    // ================= NAVIGATION & INTERACTIONS =================
+    function launchFromWidget(cardEl) {
+      cardEl.classList.add('tapped');
+      setTimeout(() => {
+        cardEl.classList.remove('tapped');
+        openMainApp();
+      }, 210);
+    }
+
+    function openMainApp() {
+      document.getElementById('launcherScreen').classList.add('hidden-left');
+      document.getElementById('appScreen').classList.remove('hidden-zoom');
+      const canvas = document.getElementById('threeCanvas');
+      if (renderer && canvas) {
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+        camera.aspect = canvas.clientWidth / canvas.clientHeight;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    function backToWidgets() {
+      document.getElementById('appScreen').classList.add('hidden-zoom');
+      document.getElementById('launcherScreen').classList.remove('hidden-left');
+    }
+
+    function setWeatherMode(mode) {
+      state.mode = mode;
+      state.selectedHourIdx = 0;
+      renderAll();
+    }
+
+    function selectHour(idx) {
+      state.selectedHourIdx = idx;
+      renderAll();
+    }
+
+    function cycleHourStep() {
+      state.selectedHourIdx = (state.selectedHourIdx + 1) % state.hourly.length;
+      renderAll();
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+      if (id === 'searchModal') renderCityList(DEFAULT_CITIES);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function closeModalOnBg(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    // ================= REAL OPEN-METEO API =================
+    function mapWmoToCond(code, isDay = 1) {
+      if (code >= 95) return 'thunder';
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+      if (code >= 2 && code <= 48) return 'partly';
+      return isDay ? 'sunny' : 'night';
+    }
+
+    async function fetchRealWeather(lat, lon, cityName) {
+      state.lat = lat;
+      state.lon = lon;
+      state.city = cityName;
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,is_day,weather_code&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        state.currentTemp = data.current.temperature_2m;
+        state.realCondition = mapWmoToCond(data.current.weather_code, data.current.is_day);
+        state.maxTemp = data.daily.temperature_2m_max[0];
+        state.minTemp = data.daily.temperature_2m_min[0];
+
+        const nowIdx = new Date().getHours();
+        const steps = [0, 3, 6, 9, 12, 15, 18, 21];
+        state.hourly = steps.map((offset, i) => {
+          const idx = Math.min(nowIdx + offset, data.hourly.time.length - 1);
+          const hr = new Date(data.hourly.time[idx]).getHours();
+          return {
+            label: i === 0 ? 'AHORA' : `${hr}`,
+            temp: data.hourly.temperature_2m[idx],
+            cond: mapWmoToCond(data.hourly.weather_code[idx], data.hourly.is_day[idx])
+          };
+        });
+
+        const daysEs = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+        state.weekly = data.daily.time.slice(0, 7).map((t, i) => {
+          const d = new Date(t + 'T12:00:00');
+          return {
+            day: daysEs[d.getDay()],
+            temp: data.daily.temperature_2m_max[i],
+            cond: mapWmoToCond(data.daily.weather_code[i], 1)
+          };
+        });
+      } catch (e) {
+        console.warn('Usando datos locales de respaldo');
+      }
+      renderAll();
+    }
+
+    let searchTimeout;
+    function searchCities(q) {
+      clearTimeout(searchTimeout);
+      if (!q || q.trim().length < 2) {
+        renderCityList(DEFAULT_CITIES);
+        return;
+      }
+      searchTimeout = setTimeout(async () => {
+        try {
+          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=es`);
+          const data = await res.json();
+          if (data.results) {
+            renderCityList(data.results.map(r => ({
+              name: `${r.name}${r.country ? ', ' + r.country_code : ''}`,
+              lat: r.latitude,
+              lon: r.longitude
+            })));
+          }
+        } catch (e) {}
+      }, 300);
+    }
+
+    function renderCityList(list) {
+      const container = document.getElementById('cityResultsList');
+      container.innerHTML = list.map(c =>
+        `<div class="city-item" onclick="selectCity('${c.name.replace(/'/g, "")}', ${c.lat}, ${c.lon})">
+          <span>📍 ${c.name}</span>
+          <span>→</span>
+        </div>`
+      ).join('');
+    }
+
+    function selectCity(name, lat, lon) {
+      closeModal('searchModal');
+      state.mode = 'real';
+      state.selectedHourIdx = 0;
+      fetchRealWeather(lat, lon, name.split(',')[0]);
+    }
+
+    // Live clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clockText').textContent =
+        now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 15000);
+      initThree();
+      animateFX();
+      renderAll();
+      fetchRealWeather(state.lat, state.lon, state.city);
+    });
+  </script>
+</body>
+</html>
